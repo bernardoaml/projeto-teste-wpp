@@ -1,0 +1,54 @@
+import { parse } from "csv-parse/sync";
+import { Router } from "express";
+import multer from "multer";
+import { prisma } from "../lib/prisma.js";
+
+type ContactCsvRow = {
+  nome?: string;
+  telefone?: string;
+  name?: string;
+  phone?: string;
+};
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+export const contactsRouter = Router();
+
+contactsRouter.get("/", async (_req, res) => {
+  const contacts = await prisma.contact.findMany({ orderBy: { createdAt: "desc" } });
+  res.json(contacts);
+});
+
+contactsRouter.post("/import", upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "Arquivo CSV nao enviado" });
+  }
+
+  const rows = parse(req.file.buffer, {
+    bom: true,
+    columns: true,
+    skip_empty_lines: true,
+    trim: true
+  }) as ContactCsvRow[];
+
+  let imported = 0;
+
+  for (const row of rows) {
+    const name = row.nome ?? row.name;
+    const phone = row.telefone ?? row.phone;
+
+    if (!name || !phone) {
+      continue;
+    }
+
+    await prisma.contact.upsert({
+      where: { phone },
+      update: { name },
+      create: { name, phone }
+    });
+
+    imported += 1;
+  }
+
+  res.status(201).json({ imported });
+});
