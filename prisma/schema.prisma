@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum QueueStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+enum FlowExecutionStatus {
+  ACTIVE
+  FINISHED
+  FAILED
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique
+  createdAt DateTime @default(now())
+
+  queueItems SendQueue[]
+  executions FlowExecution[]
+}
+
+model Campaign {
+  id              String   @id @default(cuid())
+  message         String
+  minDelaySeconds Int
+  maxDelaySeconds Int
+  createdAt       DateTime @default(now())
+
+  queueItems SendQueue[]
+}
+
+model Flow {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  steps      FlowStep[]
+  executions FlowExecution[]
+}
+
+model FlowStep {
+  id           String   @id @default(cuid())
+  flowId       String
+  order        Int
+  message      String
+  delaySeconds Int
+  createdAt    DateTime @default(now())
+
+  flow       Flow        @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  queueItems SendQueue[]
+
+  @@unique([flowId, order])
+}
+
+model FlowExecution {
+  id         String              @id @default(cuid())
+  flowId     String
+  contactId  String
+  status     FlowExecutionStatus @default(ACTIVE)
+  startedAt  DateTime            @default(now())
+  finishedAt DateTime?
+
+  flow       Flow        @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  contact    Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  queueItems SendQueue[]
+}
+
+model SendQueue {
+  id              String      @id @default(cuid())
+  contactId       String
+  campaignId      String?
+  flowExecutionId String?
+  flowStepId      String?
+  message         String
+  scheduledAt     DateTime
+  sentAt          DateTime?
+  status          QueueStatus @default(PENDING)
+  attempts        Int         @default(0)
+  error           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  contact       Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  campaign      Campaign?      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  flowExecution FlowExecution? @relation(fields: [flowExecutionId], references: [id], onDelete: Cascade)
+  flowStep      FlowStep?      @relation(fields: [flowStepId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+}
