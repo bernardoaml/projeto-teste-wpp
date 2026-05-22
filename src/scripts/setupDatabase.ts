@@ -17,11 +17,18 @@ function splitSql(sql: string): string[] {
     .filter((statement) => statement.length > 0);
 }
 
+function makeIdempotent(statement: string): string {
+  return statement
+    .replace(/^CREATE TABLE /i, "CREATE TABLE IF NOT EXISTS ")
+    .replace(/^CREATE UNIQUE INDEX /i, "CREATE UNIQUE INDEX IF NOT EXISTS ")
+    .replace(/^CREATE INDEX /i, "CREATE INDEX IF NOT EXISTS ");
+}
+
 async function main(): Promise<void> {
   const sql = await readFile(migrationPath, "utf8");
 
   for (const statement of splitSql(sql)) {
-    await prisma.$executeRawUnsafe(statement);
+    await prisma.$executeRawUnsafe(makeIdempotent(statement));
   }
 
   console.log("Banco SQLite configurado com sucesso.");

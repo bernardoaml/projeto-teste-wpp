@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { addSeconds } from "../utils/date.js";
+import { asyncHandler } from "./asyncHandler.js";
 
 export const flowsRouter = Router();
 
-flowsRouter.get("/", async (_req, res) => {
+flowsRouter.get("/", asyncHandler(async (_req, res) => {
   const flows = await prisma.flow.findMany({
     orderBy: { createdAt: "desc" },
     include: {
@@ -14,40 +15,53 @@ flowsRouter.get("/", async (_req, res) => {
   });
 
   res.json(flows);
-});
+}));
 
-flowsRouter.post("/", async (req, res) => {
+flowsRouter.post("/", asyncHandler(async (req, res) => {
   const { name } = req.body as { name?: string };
+  const cleanName = name?.trim();
 
-  if (!name) {
+  if (!cleanName) {
     return res.status(400).json({ error: "Nome do fluxo e obrigatorio" });
   }
 
-  const flow = await prisma.flow.create({ data: { name } });
+  const flow = await prisma.flow.create({ data: { name: cleanName } });
   res.status(201).json(flow);
-});
+}));
 
-flowsRouter.post("/:flowId/steps", async (req, res) => {
-  const { flowId } = req.params;
+flowsRouter.post("/:flowId/steps", asyncHandler(async (req, res) => {
+  const flowId = String(req.params.flowId);
   const { order, message, delaySeconds } = req.body as {
     order?: number;
     message?: string;
     delaySeconds?: number;
   };
 
-  if (order === undefined || !message || delaySeconds === undefined) {
+  const cleanMessage = message?.trim();
+
+  if (order === undefined || !cleanMessage || delaySeconds === undefined) {
     return res.status(400).json({ error: "Ordem, mensagem e delay sao obrigatorios" });
   }
 
+  if (!Number.isInteger(order) || order < 1 || !Number.isInteger(delaySeconds) || delaySeconds < 0) {
+    return res.status(400).json({ error: "Ordem deve ser positiva e delay deve ser zero ou maior" });
+  }
+
+  const flowExists = await prisma.flow.count({ where: { id: flowId } });
+
+  if (flowExists === 0) {
+    return res.status(404).json({ error: "Fluxo nao encontrado" });
+  }
+
   const step = await prisma.flowStep.create({
-    data: { flowId, order, message, delaySeconds }
+    data: { flowId, order, message: cleanMessage, delaySeconds }
   });
 
   res.status(201).json(step);
-});
+}));
 
-flowsRouter.post("/:flowId/start", async (req, res) => {
-  const { flowId } = req.params;
+flowsRouter.post("/:flowId/start", asyncHandler(async (req, res) => {
+  const flowId = String(req.params.flowId);
 
   const flow = await prisma.flow.findUnique({
     where: { id: flowId },
@@ -92,4 +106,4 @@ flowsRouter.post("/:flowId/start", async (req, res) => {
   });
 
   res.status(201).json(result);
-});
+}));

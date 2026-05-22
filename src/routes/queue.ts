@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { asyncHandler } from "./asyncHandler.js";
 
 export const queueRouter = Router();
 
-queueRouter.get("/", async (_req, res) => {
+queueRouter.get("/", asyncHandler(async (_req, res) => {
   const items = await prisma.sendQueue.findMany({
     orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }],
     take: 200,
@@ -16,4 +17,4 @@ queueRouter.get("/", async (_req, res) => {
   });
 
   res.json(items);
-});
+}));

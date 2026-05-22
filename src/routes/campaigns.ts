@@ -1,30 +1,38 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { addSeconds, randomBetween } from "../utils/date.js";
+import { asyncHandler } from "./asyncHandler.js";
 
 export const campaignsRouter = Router();
 
-campaignsRouter.get("/", async (_req, res) => {
+campaignsRouter.get("/", asyncHandler(async (_req, res) => {
   const campaigns = await prisma.campaign.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { queueItems: true } } }
   });
 
   res.json(campaigns);
-});
+}));
 
-campaignsRouter.post("/", async (req, res) => {
+campaignsRouter.post("/", asyncHandler(async (req, res) => {
   const { message, minDelaySeconds, maxDelaySeconds } = req.body as {
     message?: string;
     minDelaySeconds?: number;
     maxDelaySeconds?: number;
   };
 
-  if (!message || minDelaySeconds === undefined || maxDelaySeconds === undefined) {
+  const cleanMessage = message?.trim();
+
+  if (!cleanMessage || minDelaySeconds === undefined || maxDelaySeconds === undefined) {
     return res.status(400).json({ error: "Mensagem e delays sao obrigatorios" });
   }
 
-  if (minDelaySeconds < 0 || maxDelaySeconds < minDelaySeconds) {
+  if (
+    !Number.isInteger(minDelaySeconds) ||
+    !Number.isInteger(maxDelaySeconds) ||
+    minDelaySeconds < 0 ||
+    maxDelaySeconds < minDelaySeconds
+  ) {
     return res.status(400).json({ error: "Delay maximo deve ser maior ou igual ao minimo" });
   }
 
@@ -32,7 +40,7 @@ campaignsRouter.post("/", async (req, res) => {
 
   const result = await prisma.$transaction(async (tx) => {
     const campaign = await tx.campaign.create({
-      data: { message, minDelaySeconds, maxDelaySeconds }
+      data: { message: cleanMessage, minDelaySeconds, maxDelaySeconds }
     });
 
     let nextDate = new Date();
@@ -43,7 +51,7 @@ campaignsRouter.post("/", async (req, res) => {
       return {
         contactId: contact.id,
         campaignId: campaign.id,
-        message,
+        message: cleanMessage,
         scheduledAt: nextDate
       };
     });
@@ -56,4 +64,4 @@ campaignsRouter.post("/", async (req, res) => {
   });
 
   res.status(201).json(result);
-});
+}));
