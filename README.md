@@ -1,4 +1,5 @@
 # Disparador WhatsApp com Fluxos Automaticos
+(Projeto desenvolvido como teste técnico)
 
 Sistema web simples para importar contatos, criar campanhas de disparo, montar fluxos automaticos e processar envios por uma fila persistida em banco.
 
