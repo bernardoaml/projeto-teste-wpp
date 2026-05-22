@@ -109,16 +109,34 @@ function App() {
     }[tab];
   }, [tab]);
 
+  const stats = useMemo(
+    () => [
+      { label: "Contatos", value: contacts.length, tone: "green" },
+      { label: "Campanhas", value: campaigns.length, tone: "blue" },
+      { label: "Fluxos", value: flows.length, tone: "violet" },
+      { label: "Pendentes", value: queue.filter((item) => item.status === "PENDING").length, tone: "amber" }
+    ],
+    [campaigns.length, contacts.length, flows.length, queue]
+  );
+
   return (
     <main>
       <header className="topbar">
-        <div>
-          <h1>Disparador WhatsApp</h1>
-          <p>Campanhas simples, fluxos automaticos e worker persistente.</p>
+        <div className="brand">
+          <span className="brand-mark">W</span>
+          <div>
+            <h1>Disparador WhatsApp</h1>
+            <p>Campanhas simples, fluxos automaticos e worker persistente.</p>
+          </div>
         </div>
         <nav>
           {(["contacts", "campaigns", "flows", "queue"] as Tab[]).map((item) => (
-            <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
+            <button
+              key={item}
+              className={tab === item ? "active" : ""}
+              onClick={() => setTab(item)}
+              aria-pressed={tab === item}
+            >
               {{
                 contacts: "Contatos",
                 campaigns: "Campanhas",
@@ -130,9 +148,23 @@ function App() {
         </nav>
       </header>
 
+      <section className="stats-grid" aria-label="Resumo da operacao">
+        {stats.map((item) => (
+          <article key={item.label} className={`stat-card ${item.tone}`}>
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+          </article>
+        ))}
+      </section>
+
       <section className="page-head">
-        <h2>{currentTitle}</h2>
-        <button onClick={() => void loadAll().catch((error) => setMessage(error.message))}>Atualizar</button>
+        <div>
+          <h2>{currentTitle}</h2>
+          <p>Gerencie a operacao e acompanhe a fila em tempo quase real.</p>
+        </div>
+        <button className="ghost-button" onClick={() => void loadAll().catch((error) => setMessage(error.message))}>
+          Atualizar
+        </button>
       </section>
 
       {message && (
@@ -183,7 +215,7 @@ function ContactsPage({
 
   return (
     <div className="layout">
-      <form onSubmit={(event) => void submit(event)} className="panel">
+      <form onSubmit={(event) => void submit(event).catch((error) => setMessage(error.message))} className="panel">
         <h3>Importar CSV</h3>
         <input type="file" accept=".csv,text/csv" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         <button type="submit">Importar contatos</button>
@@ -223,7 +255,7 @@ function CampaignsPage({
 
   return (
     <div className="layout">
-      <form onSubmit={(event) => void submit(event)} className="panel">
+      <form onSubmit={(event) => void submit(event).catch((error) => setMessage(error.message))} className="panel">
         <h3>Nova campanha</h3>
         <textarea
           placeholder="Mensagem"
@@ -326,13 +358,13 @@ function FlowsPage({
   return (
     <div className="layout">
       <div className="stack">
-        <form onSubmit={(event) => void createFlow(event)} className="panel">
+        <form onSubmit={(event) => void createFlow(event).catch((error) => setMessage(error.message))} className="panel">
           <h3>Novo fluxo</h3>
           <input placeholder="Nome do fluxo" value={flowName} onChange={(event) => setFlowName(event.target.value)} />
           <button type="submit">Criar fluxo</button>
         </form>
 
-        <form onSubmit={(event) => void addStep(event)} className="panel">
+        <form onSubmit={(event) => void addStep(event).catch((error) => setMessage(error.message))} className="panel">
           <h3>Adicionar etapa</h3>
           <select value={activeFlowId} onChange={(event) => setSelectedFlowId(event.target.value)}>
             {flows.map((flow) => (
@@ -371,7 +403,7 @@ function FlowsPage({
       <section className="panel grow">
         <div className="section-title">
           <h3>Fluxos cadastrados</h3>
-          <button disabled={!activeFlowId} onClick={() => void startFlow()}>
+          <button disabled={!activeFlowId} onClick={() => void startFlow().catch((error) => setMessage(error.message))}>
             Adicionar contatos ao fluxo
           </button>
         </div>
@@ -381,8 +413,10 @@ function FlowsPage({
           <div className="flow-list">
             {flows.map((flow) => (
               <article key={flow.id} className="flow-card">
-                <strong>{flow.name}</strong>
-                <span>{flow._count?.executions ?? 0} execucoes</span>
+                <div className="flow-card-head">
+                  <strong>{flow.name}</strong>
+                  <span>{flow._count?.executions ?? 0} execucoes</span>
+                </div>
                 <ol>
                   {flow.steps.map((item) => (
                     <li key={item.id}>
@@ -437,7 +471,7 @@ function Table({ columns, rows, empty }: { columns: string[]; rows: string[][]; 
           {rows.map((row, index) => (
             <tr key={index}>
               {row.map((cell, cellIndex) => (
-                <td key={cellIndex}>{cell}</td>
+                <td key={cellIndex}>{columns[cellIndex] === "Status" ? <StatusBadge status={cell} /> : cell}</td>
               ))}
             </tr>
           ))}
@@ -445,6 +479,10 @@ function Table({ columns, rows, empty }: { columns: string[]; rows: string[][]; 
       </table>
     </div>
   );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return <span className={`status-badge ${status.toLowerCase()}`}>{status}</span>;
 }
 
 function formatDate(value: string): string {
