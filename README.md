@@ -89,6 +89,41 @@ Maria,5531888888888
 6. Clique em `Adicionar contatos ao fluxo`.
 7. Veja que cada contato recebe sua propria execucao e suas mensagens agendadas.
 
+## Validacao tecnica
+
+Antes de apresentar ou alterar o projeto, rode:
+
+```bash
+npm run build
+```
+
+Esse comando valida TypeScript e gera o build do frontend em `dist-web`.
+
+Para testar a aplicacao completa localmente, mantenha tres terminais abertos:
+
+```bash
+npm run dev:api
+npm run dev:worker
+npm run dev:web
+```
+
+Depois acesse `http://localhost:5173` e confirme:
+
+- `GET /health` responde `{"status":"ok"}` em `http://localhost:3333/health`
+- CSV de contatos importa sem erro
+- campanha criada gera itens na fila
+- worker muda mensagens vencidas de `PENDING` para `SENT`
+- fluxo com etapas agenda mensagens para cada contato
+
+## Regras e limites atuais
+
+- CSV aceito com colunas `nome,telefone` ou `name,phone`
+- upload de CSV limitado a 1 MB
+- delays precisam ser numeros inteiros maiores ou iguais a zero
+- ordem da etapa precisa ser inteiro positivo
+- etapas duplicadas no mesmo fluxo retornam erro de registro duplicado
+- por padrao o envio usa provider mock, entao nenhuma mensagem real e enviada
+
 ## Arquitetura
 
 Os controllers nao enviam mensagens diretamente.
